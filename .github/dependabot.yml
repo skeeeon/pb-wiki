@@ -16,6 +16,11 @@ updates:
     groups:
       frontend-minor-patch:
         update-types: [minor, patch]
+    ignore:
+      # Matches the Node version the builds use (ci.yml, release.yml,
+      # Dockerfile). Raise them together.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
