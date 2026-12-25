@@ -43,8 +43,8 @@ type bulkMoveResponse struct {
 }
 
 func handleBulkMove(e *core.RequestEvent) error {
-	if e.Auth == nil || e.Auth.GetString("role") != "admin" {
-		return e.ForbiddenError("Admin role required.", nil)
+	if err := requireAdmin(e); err != nil {
+		return err
 	}
 
 	var req bulkMoveRequest
@@ -124,6 +124,9 @@ func handleBulkMove(e *core.RequestEvent) error {
 		tempPrefix := fmt.Sprintf("__pb-wiki-bulk-move-%s__/", security.RandomString(8))
 		for _, r := range affected {
 			r.Set("path", tempPrefix+r.Id)
+			// The move is an edit: it bumps `updated`, so without this the
+			// page would credit it to whoever edited the page before.
+			r.Set("updated_by", e.Auth.Id)
 			if err := txApp.Save(r); err != nil {
 				return err
 			}

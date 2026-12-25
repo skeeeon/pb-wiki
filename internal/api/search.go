@@ -30,6 +30,16 @@ func RegisterSearch(app core.App) {
 const matchCandidateLimit = 200
 const searchResultLimit = 50
 
+// Control characters around each matched word in a snippet. The frontend
+// escapes the snippet and turns them into <mark> (highlightMatch in
+// useSearch.ts), so no HTML is built here. FTS5 places them, because only it
+// knows what matched: any of several words, or another form of a word
+// ("deploying" finds "deployed").
+const (
+	matchOpen  = "\x02"
+	matchClose = "\x03"
+)
+
 // searchRow is the raw FTS join result. `id` UNINDEXED in the FTS table lets us
 // join back to documents; snippet() builds a short body excerpt around the hit.
 type searchRow struct {
@@ -56,19 +66,17 @@ func handleSearch(e *core.RequestEvent) error {
 		return e.JSON(http.StatusOK, searchResponse{Results: []searchResult{}})
 	}
 
-	// snippet() column index 2 = body (0=id UNINDEXED, 1=title, 2=body). Empty
-	// open/close markers: the frontend escapes the snippet and inserts its own
-	// <mark> tags, so returning HTML here would be double-escaped and unsafe.
+	// snippet() column index 2 = body (0=id UNINDEXED, 1=title, 2=body).
 	var rows []searchRow
 	err := e.App.DB().NewQuery(`
 		SELECT d.id AS id, d.path AS path, d.title AS title,
-		       snippet(documents_fts, 2, '', '', '…', 12) AS snippet
+		       snippet(documents_fts, 2, {:open}, {:close}, '…', 12) AS snippet
 		FROM documents_fts
 		JOIN documents d ON d.id = documents_fts.id
 		WHERE documents_fts MATCH {:q}
 		ORDER BY rank
 		LIMIT {:lim}`).
-		Bind(dbx.Params{"q": match, "lim": matchCandidateLimit}).
+		Bind(dbx.Params{"q": match, "lim": matchCandidateLimit, "open": matchOpen, "close": matchClose}).
 		All(&rows)
 	if err != nil {
 		return e.InternalServerError("Search failed.", err)

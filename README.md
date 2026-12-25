@@ -179,6 +179,7 @@ Every rule below is a native PocketBase collection rule, so the record API, list
 - **`require_login`** hides even public pages from anonymous visitors.
 - **Roles gate writes.** Admins and editors create pages, and can update or delete any page they can read.
 - **Only admins set `role` and `groups`.** Sign-up (password or OAuth) always creates a `viewer`; users can edit their own profile but not their role or groups.
+- **Deleted pages can be restored.** Admins do this under Admin → Deleted, with the page's text, access, history and images, for as long as the audit log keeps the delete (one year by default; `auditOptions` in `main.go`).
 - **Images follow their page.** A page claims the uploaded images it embeds when it is saved; an image not yet in any page is visible to editors and admins only. Because `<img>` requests can't carry the `Authorization` header, the SPA mirrors the auth token into a `pbwiki_auth` cookie scoped to `/api/files/`, which the download hook reads.
 - **OAuth domain allow-list**: configured natively in PocketBase under Collections → `users` → `email` field → "Only domains" (set the list of allowed domains there). Applies to both password sign-up and OAuth.
 
@@ -191,7 +192,7 @@ pb-wiki/
 ├── main.go                      # pocketbase.New() + hooks + static embed
 ├── frontend.go                  # //go:embed all:frontend/dist
 ├── internal/
-│   ├── api/                     # search, history and bulk-move endpoints
+│   ├── api/                     # search, history, backlinks, deleted-page and bulk-move endpoints
 │   ├── hooks/                   # access inheritance, asset ownership + downloads, default role
 │   └── static/                  # SPA fallback handler mounted on PB router
 ├── migrations/                  # Go-style PB migrations

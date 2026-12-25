@@ -67,9 +67,65 @@ onMounted(() => docsStore.load())
 const tree = computed<TreeNode[]>(() => buildTree(docs.value))
 const hasHome = computed(() => docs.value.some((d) => d.path === ''))
 
+// Fixed links above the page tree: the homepage and the built-in pages that
+// are not documents. `icon` is SVG path data, drawn as a 24x24 outline.
+const topLinks = computed(() => [
+  ...(hasHome.value
+    ? [{ to: '/', label: 'Home', icon: 'm3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM9 22v-9h6v9' }]
+    : []),
+  { to: '/recent', label: 'Recent changes', icon: 'M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 7v5l3 2' },
+])
+
 // ----- Search -----
 const q = ref('')
 const { isSearching, results, bodyLoading } = useSearch(q, docs)
+const docLink = (path: string) => (path === '' ? '/' : `/doc/${path}`)
+
+// Keyboard: focus stays in the search box while the arrow keys move the
+// selection through the results, and Enter opens it. The first result starts
+// selected, so typing and pressing Enter opens the best match.
+const selected = ref(0)
+const searchFocused = ref(false)
+// Enter was pressed before the content matches for this query arrived.
+const openWhenReady = ref(false)
+watch(q, () => {
+  selected.value = 0
+  openWhenReady.value = false
+})
+
+function openSelected() {
+  const r = results.value[selected.value]
+  // While a content search runs, the content matches on screen are still
+  // those of the previous query. Title and path matches are always current.
+  if (bodyLoading.value && r?.matchType !== 'title-path') {
+    openWhenReady.value = true
+    return
+  }
+  openWhenReady.value = false
+  if (r) void router.push(docLink(r.path))
+}
+watch(bodyLoading, (busy) => {
+  if (!busy && openWhenReady.value) openSelected()
+})
+
+async function onSearchKeydown(e: KeyboardEvent) {
+  if (!isSearching.value || e.isComposing) return
+  if (e.key === 'Enter') {
+    e.preventDefault()
+    openSelected()
+  } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault()
+    const next = selected.value + (e.key === 'ArrowDown' ? 1 : -1)
+    selected.value = Math.max(0, Math.min(results.value.length - 1, next))
+    await nextTick()
+    scrollEl.value?.querySelector('[data-selected="true"]')?.scrollIntoView({ block: 'nearest' })
+  }
+}
+
+function onSearchBlur() {
+  searchFocused.value = false
+  openWhenReady.value = false
+}
 
 // ----- Tree expand/collapse -----
 const expanded = ref<Set<string>>(new Set())
@@ -213,7 +269,12 @@ function toggleExpand(path: string) {
           placeholder="Search docs…"
           title="Search (press /)"
           aria-keyshortcuts="/"
+          aria-controls="search-results"
+          :aria-activedescendant="isSearching && results[selected] ? `search-result-${results[selected].id}` : undefined"
           class="w-full pl-8 pr-2 py-2 md:py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-base md:text-sm focus:outline-none focus:border-primary"
+          @keydown="onSearchKeydown"
+          @focus="searchFocused = true"
+          @blur="onSearchBlur"
         />
       </div>
     </div>
@@ -224,25 +285,28 @@ function toggleExpand(path: string) {
     <!-- Tree / search results — the ONLY scrollable region in the sidebar. -->
     <div ref="scrollEl" class="flex-1 min-h-0 overflow-y-auto p-2">
       <!-- Search results — instant title/path matches + debounced body matches -->
-      <ul v-if="isSearching" class="space-y-0.5">
+      <ul v-if="isSearching" id="search-results" class="space-y-0.5">
         <li v-if="results.length === 0 && !bodyLoading" class="text-sm text-slate-500 px-2 py-1">
           No matches.
         </li>
-        <li v-for="r in results" :key="r.id">
+        <li v-for="(r, i) in results" :key="r.id">
           <RouterLink
-            :to="r.path === '' ? '/' : `/doc/${r.path}`"
+            :id="`search-result-${r.id}`"
+            :to="docLink(r.path)"
             class="block px-2 py-1.5 rounded hover:bg-slate-100 dark:hover:bg-slate-800"
             :class="{
               'bg-primary/10 text-primary font-medium':
                 (r.path === '' && route.path === '/') || route.path === `/doc/${r.path}`,
+              'ring-1 ring-inset ring-primary': searchFocused && i === selected,
             }"
+            :data-selected="i === selected ? 'true' : null"
           >
             <div class="text-[15px] truncate">{{ r.title || r.path || 'Home' }}</div>
             <div v-if="r.path" class="text-xs text-slate-500 truncate font-mono">{{ r.path }}</div>
             <div
               v-if="r.snippet"
               class="text-xs text-slate-600 dark:text-slate-400 mt-0.5 line-clamp-2"
-              v-html="highlightMatch(r.snippet, q)"
+              v-html="highlightMatch(r.snippet)"
             />
           </RouterLink>
         </li>
@@ -253,40 +317,48 @@ function toggleExpand(path: string) {
 
       <!-- Tree -->
       <template v-else>
-        <div class="flex items-center justify-between mb-1 px-2">
+        <!-- Same row shape as SidebarTreeItem, with the icon where the tree
+             has its chevron, so these labels line up with the page titles. -->
+        <ul class="space-y-0.5">
+          <li v-for="link in topLinks" :key="link.to">
+            <RouterLink
+              :to="link.to"
+              class="flex items-center pl-1 rounded text-[15px] hover:bg-slate-100 dark:hover:bg-slate-800"
+              :class="{ 'bg-primary/10 text-primary font-medium': route.path === link.to }"
+              :data-active="route.path === link.to ? 'true' : null"
+            >
+              <span class="shrink-0 w-9 h-9 flex items-center justify-center" aria-hidden="true">
+                <svg
+                  class="w-4 h-4"
+                  :class="{ 'text-slate-500': route.path !== link.to }"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path :d="link.icon" />
+                </svg>
+              </span>
+              <span class="flex-1 min-w-0 py-2 pr-2 truncate">{{ link.label }}</span>
+            </RouterLink>
+          </li>
+        </ul>
+
+        <div class="flex items-center justify-between mt-4 mb-1 px-2">
           <h2 class="text-xs uppercase tracking-wide text-slate-500">Pages</h2>
-          <div class="flex items-center gap-3">
-            <RouterLink
-              to="/recent"
-              class="text-xs text-slate-500 hover:underline"
-              title="Recently changed pages"
-            >
-              Recent
-            </RouterLink>
-            <RouterLink
-              v-if="auth.isEditor"
-              to="/new/"
-              class="text-xs text-slate-500 hover:underline"
-              title="Create a new top-level page"
-            >
-              + New
-            </RouterLink>
-          </div>
+          <RouterLink
+            v-if="auth.isEditor"
+            to="/new/"
+            class="text-xs text-slate-500 hover:underline"
+            title="Create a new top-level page"
+          >
+            + New
+          </RouterLink>
         </div>
 
-        <RouterLink
-          v-if="hasHome"
-          to="/"
-          class="flex items-center py-1 px-2 rounded text-[15px] hover:bg-slate-100 dark:hover:bg-slate-800"
-          :class="{
-            'bg-primary/10 text-primary font-medium': route.path === '/',
-          }"
-          :data-active="route.path === '/' ? 'true' : null"
-        >
-          Home
-        </RouterLink>
-
-        <ul v-if="!loading && tree.length > 0" class="space-y-0.5 mt-1">
+        <ul v-if="!loading && tree.length > 0" class="space-y-0.5">
           <SidebarTreeItem
             v-for="node in tree"
             :key="node.fullPath"

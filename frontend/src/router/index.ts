@@ -91,6 +91,12 @@ const router = createRouter({
       meta: { requiresRole: ['admin'] },
     },
     {
+      path: '/admin/deleted',
+      name: 'admin-deleted',
+      component: () => import('@/views/admin/Deleted.vue'),
+      meta: { requiresRole: ['admin'] },
+    },
+    {
       path: '/admin/settings',
       name: 'admin-settings',
       component: () => import('@/views/admin/Settings.vue'),

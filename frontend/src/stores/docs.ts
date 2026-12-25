@@ -17,19 +17,30 @@ export const useDocsStore = defineStore('docs', () => {
   const loading = ref(false)
   const error = ref<unknown>(null)
 
+  // Only the newest load may change the state. An older one is cancelled when
+  // a newer one starts, and its "request was aborted" error must not replace
+  // the tree in the sidebar.
+  let latest = 0
+
   async function load(force = false) {
     if (!force && (list.value.length > 0 || loading.value)) return
+    const n = ++latest
     loading.value = true
     error.value = null
     try {
-      list.value = await pb.collection('documents').getFullList<DocumentRecord>({
+      const docs = await pb.collection('documents').getFullList<DocumentRecord>({
         sort: '+path',
         fields: 'id,path,title,nav_order',
+        // The SDK cancels a pending request when another starts with the same
+        // key, and the default key is the URL. Without its own key, the list
+        // on /recent cancels this one and the sidebar loses its tree.
+        requestKey: 'docs-list',
       })
+      if (n === latest) list.value = docs
     } catch (err) {
-      error.value = err
+      if (n === latest) error.value = err
     } finally {
-      loading.value = false
+      if (n === latest) loading.value = false
     }
   }
 

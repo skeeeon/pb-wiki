@@ -37,9 +37,9 @@ This is a single-binary wiki: a Go program built on **PocketBase as a framework*
 
 ### The permission model (load-bearing)
 
-All access is enforced by **native PocketBase collection rules** (migration `1700000090`). Each document has `access` (public/private/restricted) and `groups`; the `documents` ListRule/ViewRule allow admins, `public` pages (unless `wiki_config.require_login` and anonymous), `private` pages for any logged-in user, and `restricted` pages via `groups.id ?= @request.auth.groups.id` (at least one shared group). Update/Delete require editor/admin **and** read access.
+All access is enforced by **native PocketBase collection rules** (migrations `1700000090` and `1700000130`). Each document has `access` (public/private/restricted) and `groups`; the `documents` ListRule/ViewRule allow admins, `public` pages (unless `wiki_config.require_login` and anonymous), `private` pages for any logged-in user, and `restricted` pages via `groups.id ?= @request.auth.groups.id` (at least one shared group; a restricted page with no groups is admin-only). Update/Delete require editor/admin **and** read access.
 
-Keep it in the rules. Filtering records in Go after the query leaks through `totalItems`, page boundaries and realtime broadcasts, which only check collection rules. Custom endpoints that query documents directly (`internal/api/search.go`, `history.go`) must check each row with `canView` (`internal/api/access.go`), which evaluates the same ViewRule.
+Keep it in the rules. Filtering records in Go after the query leaks through `totalItems`, page boundaries and realtime broadcasts, which only check collection rules. Custom endpoints that query documents directly (`internal/api/search.go`, `history.go`, `backlinks.go`) must check each row with `canView` (`internal/api/access.go`), which evaluates the same ViewRule. `deleted.go` (restore deleted pages from the audit log) is admin-only instead: a deleted page has no row to check.
 
 Hooks only fill in data: `hooks/documents.go` copies access from the nearest ancestor page on create (falling back to `private_default`), and `hooks/assets.go` lets documents claim the assets they embed and checks asset downloads against the owning document. Asset downloads read the auth token from the `pbwiki_auth` cookie, because `<img>` requests can't send the Authorization header.
 

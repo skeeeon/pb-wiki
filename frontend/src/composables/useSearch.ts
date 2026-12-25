@@ -104,9 +104,11 @@ export function useSearch(
       } catch (err) {
         // Auto-cancellation throws — silently ignore those and surface real errors.
         if (!isAbortError(err)) console.error('body search failed', err)
-        bodyResults.value = []
+        if (current === q.value) bodyResults.value = []
       } finally {
-        bodyLoading.value = false
+        // An older request that ends late must not clear the flag: the
+        // results on screen are not for the current query yet.
+        if (current === q.value) bodyLoading.value = false
       }
     }, 300)
   })
@@ -133,18 +135,15 @@ export function useSearch(
 }
 
 /**
- * highlightMatch renders the snippet as HTML with the matched substring
- * wrapped in <mark>. HTML in the snippet is escaped first to prevent the
- * markdown body from injecting tags. Safe to v-html.
+ * highlightMatch renders a search snippet as HTML. The server puts \x02 and
+ * \x03 around each word that matched (see internal/api/search.go); those
+ * become <mark>. All text is escaped, so the markdown body cannot inject
+ * tags. Safe to v-html.
  */
-export function highlightMatch(snippet: string, q: string): string {
-  const escaped = escapeHTML(snippet)
-  if (!q) return escaped
-  const escapedQ = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  return escaped.replace(
-    new RegExp(escapedQ, 'gi'),
-    '<mark class="bg-warning/25 text-inherit rounded px-0.5">$&</mark>',
-  )
+export function highlightMatch(snippet: string): string {
+  return escapeHTML(snippet)
+    .replaceAll('\x02', '<mark class="bg-warning/25 text-inherit rounded px-0.5">')
+    .replaceAll('\x03', '</mark>')
 }
 
 function escapeHTML(s: string): string {

@@ -25,6 +25,13 @@ import { RouterLink } from 'vue-router'
       Move
     </RouterLink>
     <RouterLink
+      to="/admin/deleted"
+      class="px-3 py-2 -mb-px text-sm text-slate-500 border-b-2 border-transparent hover:text-slate-900 dark:hover:text-slate-100"
+      active-class="font-medium text-primary border-primary"
+    >
+      Deleted
+    </RouterLink>
+    <RouterLink
       to="/admin/settings"
       class="px-3 py-2 -mb-px text-sm text-slate-500 border-b-2 border-transparent hover:text-slate-900 dark:hover:text-slate-100"
       active-class="font-medium text-primary border-primary"

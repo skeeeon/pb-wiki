@@ -38,7 +38,8 @@ import (
 //
 // The History view (/api/wiki/history) relies on LogSuccessEvents and on
 // "documents" being in SnapshotCollections — without either, per-doc history
-// disappears from the UI.
+// disappears from the UI. Restoring deleted pages (/api/wiki/deleted) needs
+// the same two, and works for as long as Retention keeps the delete.
 var auditOptions = func() pbaudit.Options {
 	o := pbaudit.DefaultOptions()
 	o.SnapshotCollections = []string{"documents"}
@@ -67,6 +68,8 @@ func main() {
 	api.RegisterBulkMove(app)
 	api.RegisterHistory(app)
 	api.RegisterSearch(app)
+	api.RegisterBacklinks(app)
+	api.RegisterDeleted(app)
 	static.Register(app, frontendDist())
 
 	app.RootCmd.AddCommand(importer.New(app))

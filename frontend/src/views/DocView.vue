@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, ref, toRef, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
+import { useBacklinks } from '@/composables/useBacklinks'
 import { useDoc } from '@/composables/useDoc'
 import { useDocumentTitle } from '@/composables/useDocumentTitle'
 import { useActiveHeading } from '@/composables/useActiveHeading'
@@ -48,6 +49,11 @@ const subpages = computed(() => childrenOf(docsStore.list, path.value))
 // segment, so match on that.
 const suggestions = computed(() => (notFound.value ? suggestionsFor(docsStore.list, path.value) : []))
 const docLink = (p: string) => (p === '' ? '/' : `/doc/${p}`)
+
+// Pages that link here. Follows the page on screen, not the address, which
+// changes before the next page has loaded. Not for the homepage: every site
+// link leads there, so the list says nothing.
+const backlinks = useBacklinks(() => doc.value?.path || null)
 
 const rendered = computed(() => renderDoc(doc.value?.body ?? ''))
 const tocHeadings = computed(() => rendered.value.headings.filter((h) => h.level >= 1 && h.level <= 4))
@@ -264,6 +270,26 @@ watch(
               <div v-if="n.children.length > 0" class="text-xs text-slate-500">
                 {{ n.children.length }} {{ n.children.length === 1 ? 'page' : 'pages' }}
               </div>
+            </RouterLink>
+          </li>
+        </ul>
+      </nav>
+
+      <nav
+        v-if="backlinks.length > 0"
+        class="border-t border-slate-200 dark:border-slate-800 pt-4 space-y-2"
+        aria-labelledby="backlinks-heading"
+      >
+        <h2 id="backlinks-heading" class="text-xs uppercase tracking-wide text-slate-500">What links here</h2>
+        <!-- The path tells apart pages with the same title. -->
+        <ul class="grid gap-x-4 gap-y-1 sm:grid-cols-2 lg:grid-cols-3">
+          <li v-for="b in backlinks" :key="b.id" class="min-w-0">
+            <RouterLink
+              :to="docLink(b.path)"
+              class="block px-2 py-1 -mx-2 rounded hover:bg-slate-100 dark:hover:bg-slate-800"
+            >
+              <div class="text-sm truncate">{{ b.title || b.path || 'Home' }}</div>
+              <div v-if="b.path" class="text-xs text-slate-500 truncate font-mono">{{ b.path }}</div>
             </RouterLink>
           </li>
         </ul>

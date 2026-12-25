@@ -5,6 +5,22 @@ import (
 	"testing"
 )
 
+// A move changes `updated`, so "last edited by" must name who moved the page.
+func TestBulkMoveSetsUpdatedBy(t *testing.T) {
+	f := newFixture(t)
+	doc := f.save(t, "documents", map[string]any{
+		"path": "old/page", "title": "Page", "access": "public", "updated_by": f.users["erin"].Id,
+	})
+	code, out := f.do(t, "admin", http.MethodPost, "/api/wiki/bulk-move", map[string]string{"from": "old", "to": "new"})
+	if code != http.StatusOK {
+		t.Fatalf("status %d %v", code, out)
+	}
+	got := f.reload(t, "documents", doc.Id)
+	if got.GetString("path") != "new/page" || got.GetString("updated_by") != f.users["admin"].Id {
+		t.Errorf("path %q updated_by %q, want new/page and the admin", got.GetString("path"), got.GetString("updated_by"))
+	}
+}
+
 // LIKE treats _ and % as wildcards. A source path that contains them must
 // move only its own subtree, not look-alike paths.
 func TestBulkMoveMatchesLiteralPrefix(t *testing.T) {

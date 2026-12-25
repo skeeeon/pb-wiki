@@ -46,6 +46,7 @@ const saving = ref(false)
 const deleting = ref(false)
 const errorMsg = ref('')
 const savedState = ref('')
+const savedInPlace = ref(false)
 
 // Cancel target — edit mode goes back to the saved doc, new mode pops up
 // to the parent path (or home if it was already top-level).
@@ -76,6 +77,7 @@ watch(
       navOrder.value = 0
     }
     savedState.value = formState()
+    savedInPlace.value = false
   },
   { immediate: true },
 )
@@ -102,6 +104,23 @@ function onBeforeUnload(e: BeforeUnloadEvent) {
 onMounted(() => window.addEventListener('beforeunload', onBeforeUnload))
 onUnmounted(() => window.removeEventListener('beforeunload', onBeforeUnload))
 
+// Ctrl+S / Cmd+S anywhere on the page. With the cursor in the editor,
+// md-editor-v3 handles the key itself (@on-save) and prevents the default.
+function onKeydown(e: KeyboardEvent) {
+  if (e.defaultPrevented || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return
+  if (e.key.toLowerCase() !== 's') return
+  e.preventDefault()
+  void save(true)
+}
+onMounted(() => window.addEventListener('keydown', onKeydown))
+onUnmounted(() => window.removeEventListener('keydown', onKeydown))
+
+// The editor's fullscreen mode stops the page behind it from scrolling, and
+// does not undo that when it unmounts, as after a save that opens the page.
+onUnmounted(() => {
+  document.body.style.overflow = ''
+})
+
 // md-editor-v3 calls this with the dropped/pasted files and expects either a
 // promise-resolved string[] or invocation of callBack(string[]) with absolute
 // asset URLs. We POST each file to the `assets` collection and return PB's
@@ -122,15 +141,20 @@ async function onUploadImg(files: File[], callBack: (urls: string[]) => void) {
   }
 }
 
-async function save() {
-  if (saving.value) return
+// The Save button saves and opens the page. Ctrl+S and the editor's own save
+// button (`stay`) save and keep the editor open. A new or renamed page has a
+// new address, so there `stay` opens the page like the Save button does.
+async function save(stay = false) {
+  if (saving.value || (props.mode === 'edit' && loading.value)) return
   // Nothing changed: a save would only add an empty revision to the history.
   if (props.mode === 'edit' && !dirty.value) {
-    router.push(cancelTo.value)
+    if (stay) savedInPlace.value = true
+    else router.push(cancelTo.value)
     return
   }
   saving.value = true
   errorMsg.value = ''
+  const sent = formState()
   try {
     const data: Record<string, unknown> = {
       path: newPath.value.trim().replace(/^\/+|\/+$/g, ''),
@@ -143,12 +167,20 @@ async function save() {
       data.access = access.value
       data.groups = access.value === 'restricted' ? await groupIds(groupsText.value) : []
     }
+    const inPlace = stay && props.mode === 'edit' && !!doc.value && data.path === path.value
     if (props.mode === 'edit' && doc.value) {
       await pb.collection('documents').update(doc.value.id, data)
     } else {
       await pb.collection('documents').create(data)
     }
     await docsStore.reload()
+    if (inPlace) {
+      // What was sent, not what the form holds now: text typed while the
+      // save ran is still unsaved.
+      savedState.value = sent
+      savedInPlace.value = true
+      return
+    }
     savedState.value = formState()
     router.push(`/doc/${data.path}`)
   } catch (err) {
@@ -181,6 +213,7 @@ async function deleteDoc() {
         {{ mode === 'edit' ? 'Edit' : 'New' }} document
       </h1>
       <nav class="flex items-center gap-2 text-sm">
+        <span role="status" class="text-slate-500">{{ savedInPlace && !dirty ? 'Saved' : '' }}</span>
         <RouterLink
           :to="cancelTo"
           class="inline-flex items-center px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
@@ -191,7 +224,8 @@ async function deleteDoc() {
           type="button"
           :disabled="saving || (mode === 'edit' && loading)"
           class="rounded-lg bg-primary hover:bg-primary-hover text-white px-3 py-1.5 font-medium disabled:opacity-60"
-          @click="save"
+          :title="mode === 'edit' ? 'Save and open the page. Ctrl+S saves and keeps editing.' : undefined"
+          @click="save()"
         >
           {{ saving ? 'Saving…' : 'Save' }}
         </button>
@@ -251,6 +285,7 @@ async function deleteDoc() {
       language="en-US"
       :theme="theme"
       :on-upload-img="onUploadImg"
+      @on-save="save(true)"
       :style="{ height: 'calc(100dvh - 16rem)' }"
     />
 
@@ -268,8 +303,8 @@ async function deleteDoc() {
         <div class="min-w-0">
           <h2 class="text-sm font-semibold text-red-700 dark:text-red-400">Danger zone</h2>
           <p class="text-xs text-slate-600 dark:text-slate-400 mt-1">
-            Deleting <code class="font-mono">{{ doc.path || '/' }}</code> is permanent.
-            Children at deeper paths are not removed automatically.
+            An admin can restore a deleted page under Admin → Deleted. Pages under
+            <code class="font-mono">{{ doc.path || '/' }}</code> are not deleted with it.
           </p>
         </div>
         <AlertDialogRoot>
@@ -298,7 +333,7 @@ async function deleteDoc() {
                 <span class="font-medium text-slate-900 dark:text-slate-100">
                   {{ doc.title || doc.path || 'Untitled' }}
                 </span>
-                will be permanently removed. This cannot be undone.
+                will be removed. An admin can restore it under Admin → Deleted.
               </AlertDialogDescription>
               <div class="mt-5 flex justify-end gap-2">
                 <AlertDialogCancel

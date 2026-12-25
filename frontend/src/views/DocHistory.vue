@@ -79,6 +79,13 @@ function editorOf(r: Revision): string {
   return 'import or admin'
 }
 
+// Restoring a deleted page creates it again under its old id, so a create
+// with revisions before it is a restore.
+function eventLabel(r: Revision): string {
+  const last = revisions.value.length - 1
+  return r.event_type === 'create' && r.id !== revisions.value[last]?.id ? 'restored' : r.event_type
+}
+
 // Hand-rolled LCS line diff. Wiki bodies are short enough that O(n*m) is
 // fine; this avoids pulling in the `diff` package for ~30 lines of code.
 type DiffLine = { kind: 'eq' | 'add' | 'del'; text: string }
@@ -291,7 +298,7 @@ watch([selectedId, mode], () => {
                       : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
                   "
                 >
-                  {{ r.event_type }}
+                  {{ eventLabel(r) }}
                 </span>
                 <span
                   v-if="r.id === latestId"
@@ -394,7 +401,7 @@ watch([selectedId, mode], () => {
             <div class="text-xs text-slate-500">
               <time :title="formatTime(selected.timestamp)">{{ relativeTime(selected.timestamp) }}</time>
               · by {{ editorOf(selected) }}
-              · <code>{{ selected.event_type }}</code>
+              · <code>{{ eventLabel(selected) }}</code>
             </div>
             <button
               v-if="canRestore"

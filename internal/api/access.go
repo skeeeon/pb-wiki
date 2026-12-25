@@ -13,3 +13,11 @@ func canView(e *core.RequestEvent, doc *core.Record) (bool, error) {
 	}
 	return e.App.CanAccessRecord(doc, info, doc.Collection().ViewRule)
 }
+
+// requireAdmin returns a 403 error unless the caller is a wiki admin.
+func requireAdmin(e *core.RequestEvent) error {
+	if e.Auth == nil || e.Auth.GetString("role") != "admin" {
+		return e.ForbiddenError("Admin role required.", nil)
+	}
+	return nil
+}

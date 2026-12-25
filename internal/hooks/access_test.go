@@ -26,7 +26,7 @@ import (
 // finance).
 
 type fixture struct {
-	app    *tests.TestApp
+	app    core.App
 	mux    http.Handler
 	groups map[string]string // name → id
 	users  map[string]*core.Record
@@ -40,9 +40,17 @@ func newApp(t *testing.T) *fixture {
 		t.Fatal(err)
 	}
 	t.Cleanup(app.Cleanup)
+	return serve(t, app)
+}
+
+// serve installs pb-wiki's hooks and endpoints on app and builds its router.
+func serve(t *testing.T, app core.App) *fixture {
+	t.Helper()
 	hooks.Register(app)
 	api.RegisterSearch(app)
 	api.RegisterBulkMove(app)
+	api.RegisterBacklinks(app)
+	api.RegisterDeleted(app)
 
 	router, err := apis.NewRouter(app)
 	if err != nil {
@@ -63,7 +71,12 @@ func newApp(t *testing.T) *fixture {
 
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
-	f := newApp(t)
+	return newApp(t).fill(t)
+}
+
+// fill saves the fixture groups, users and pages.
+func (f *fixture) fill(t *testing.T) *fixture {
+	t.Helper()
 	for _, name := range []string{"finance", "ops"} {
 		f.groups[name] = f.save(t, "groups", map[string]any{"name": name}).Id
 	}
@@ -430,5 +443,60 @@ func TestSearchReturnsOnlyReadablePages(t *testing.T) {
 		if code != http.StatusOK || len(results) != c.want {
 			t.Errorf("search %q as %q: status %d results %d, want %d", c.q, c.as, code, len(results), c.want)
 		}
+	}
+}
+
+// A restricted page with no groups is for admins only. That includes a page
+// whose last group was deleted. Without the check in migration 1700000130,
+// "no groups" on the page matches "no groups" on the reader, so everyone
+// without a group could read it, anonymous visitors included.
+func TestRestrictedWithoutGroupsIsAdminOnly(t *testing.T) {
+	f := newFixture(t)
+	none := f.save(t, "documents", map[string]any{"path": "x/none", "title": "x", "body": "nogroupsecret", "access": "restricted"})
+	if err := f.app.Delete(f.reload(t, "groups", f.groups["finance"])); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		doc  *core.Record
+		word string
+	}{{none, "nogroupsecret"}, {f.docs["fin/a"], "finsecret"}} {
+		target := "/api/collections/documents/records/" + c.doc.Id
+		for _, as := range []string{"", "bob", "erin", "alice", "olivia", "admin"} {
+			want := 0
+			if as == "admin" {
+				want = 1
+			}
+			code, _ := f.do(t, as, http.MethodGet, target, nil)
+			_, out := f.do(t, as, http.MethodGet, "/api/wiki/search?q="+c.word, nil)
+			found, _ := out["results"].([]any)
+			if n := f.listTotal(t, as, `id = "`+c.doc.Id+`"`); n != want || (code == http.StatusOK) != (want == 1) || len(found) != want {
+				t.Errorf("%s as %q: list %d view %d search %d, want readable = %v", c.word, as, n, code, len(found), want == 1)
+			}
+		}
+		if code, _ := f.do(t, "erin", http.MethodPatch, target, map[string]any{"title": "changed"}); code == http.StatusOK {
+			t.Errorf("%s: an editor outside the group changed the page", c.word)
+		}
+	}
+	// Pages that still have a group keep working.
+	if n := f.listTotal(t, "olivia", `path = "multi/a"`); n != 1 {
+		t.Errorf("olivia (ops) lists multi/a %d times, want 1", n)
+	}
+}
+
+// Snippets carry \x02 and \x03 around every matched word, including another
+// form of the word; the frontend turns them into <mark>.
+func TestSearchMarksEveryMatchedWord(t *testing.T) {
+	f := newFixture(t)
+	f.save(t, "documents", map[string]any{
+		"path": "pub/hooks", "title": "Hooks", "access": "public", "body": "Verify the signature of each webhook when deployed.",
+	})
+	code, out := f.do(t, "", http.MethodGet, "/api/wiki/search?q="+url.QueryEscape("webhook deploying"), nil)
+	results, _ := out["results"].([]any)
+	if code != http.StatusOK || len(results) != 1 {
+		t.Fatalf("status %d results %v, want 1 result", code, results)
+	}
+	want := "Verify the signature of each \x02webhook\x03 when \x02deployed\x03."
+	if got := results[0].(map[string]any)["snippet"]; got != want {
+		t.Errorf("snippet %q, want %q", got, want)
 	}
 }
