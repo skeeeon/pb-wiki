@@ -285,6 +285,7 @@ async function deleteDoc() {
       language="en-US"
       :theme="theme"
       :on-upload-img="onUploadImg"
+      no-echarts
       @on-save="save(true)"
       :style="{ height: 'calc(100dvh - 16rem)' }"
     />

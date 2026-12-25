@@ -35,6 +35,9 @@ mdEditorConfig({
     applyMarkdownExtras(md)
     applyFrontmatterPlugin(md)
   },
+  // Show link addresses in full. By default the editor shortens a long one to
+  // "(...)", which hides the path that an author needs to check.
+  codeMirrorExtensions: (extensions) => extensions.filter((e) => e.type !== 'linkShortener'),
 })
 // Side-effect import: initializes the theme on `<html>` before the first
 // render so there's no FOUC on first paint.

@@ -82,6 +82,10 @@ async function renderMermaid() {
     mermaid.initialize({
       startOnLoad: false,
       theme: theme.value === 'dark' ? 'dark' : 'default',
+      // Mermaid 12 changed these defaults, which would redraw every diagram.
+      layout: 'dagre',
+      look: 'classic',
+      flowchart: { wrappingWidth: 200, minNodeWidth: 0 },
       securityLevel: 'strict',
     })
     await mermaid.run({ nodes: all })
