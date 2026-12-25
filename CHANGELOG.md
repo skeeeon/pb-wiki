@@ -10,13 +10,24 @@ that period, and this file starts where the versioned releases do.
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-25
+
+Two fixes and updated libraries. To upgrade, replace the binary or the image
+and restart; there are no new migrations.
+
 ### Fixed
 
 - **Back returns you to where you were reading.** After a visit to Recent
   changes, the editor or a shorter page, it left you at the top of the page.
-  Going back to Recent changes keeps your place in the list, too.
+  Going back to Recent changes keeps your place in the list, and reloading a
+  page keeps your place on it.
 - Going back twice quickly on a slow connection could show the text of one page
   under the address of another.
+
+### Changed
+
+- The default font comes from a new list in Tailwind CSS 4.3.5. Text looks the
+  same on Windows; on Linux and Android the font may look slightly different.
 
 ## [0.1.0] - 2026-12-25
 
@@ -66,5 +77,6 @@ Summarising the state at first tag rather than the path to it:
   nowhere, and updates pages in place when run again. `scripts/mkdocs-convert`
   in the repository prepares an MkDocs site for it.
 
-[Unreleased]: https://github.com/skeeeon/pb-wiki/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/skeeeon/pb-wiki/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/skeeeon/pb-wiki/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/skeeeon/pb-wiki/releases/tag/v0.1.0
