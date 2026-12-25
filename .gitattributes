@@ -1,0 +1,6 @@
+# gofmt and CI want LF. bash on Linux fails on a CRLF script.
+* text=auto
+*.go    text eol=lf
+*.sh    text eol=lf
+*.yml   text eol=lf
+*.yaml  text eol=lf

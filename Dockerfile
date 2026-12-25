@@ -3,7 +3,8 @@
 # -----------------------------------------------------------------------------
 # Stage 1 — frontend
 # -----------------------------------------------------------------------------
-FROM node:22-alpine AS frontend
+# $BUILDPLATFORM: the output is the same for every target, so never emulate it.
+FROM --platform=$BUILDPLATFORM node:24-alpine AS frontend
 WORKDIR /app/frontend
 
 # Install deps first so the layer caches when only source changes.
@@ -17,7 +18,8 @@ RUN npm run build
 # -----------------------------------------------------------------------------
 # Stage 2 — backend (embeds the frontend dist via //go:embed)
 # -----------------------------------------------------------------------------
-FROM golang:1.27-alpine AS backend
+# The latest Go, not go.mod's minimum, for its standard library security fixes.
+FROM --platform=$BUILDPLATFORM golang:1-alpine AS backend
 WORKDIR /app
 
 # Module cache first.
@@ -31,8 +33,13 @@ COPY internal/ ./internal/
 COPY migrations/ ./migrations/
 COPY --from=frontend /app/frontend/dist ./frontend/dist
 
-# CGO off → fully static binary. Trim symbol tables for size.
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/pb-wiki .
+# CGO off → fully static binary, cross-compiled for the target. Trim symbol
+# tables for size. VERSION is passed in because .dockerignore excludes .git.
+ARG VERSION=dev
+ARG TARGETOS
+ARG TARGETARCH
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath \
+      -ldflags="-s -w -X main.version=$VERSION" -o /out/pb-wiki .
 
 # -----------------------------------------------------------------------------
 # Stage 3 — runtime
@@ -40,14 +47,18 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/pb-wiki .
 FROM alpine:3
 RUN apk add --no-cache ca-certificates tini \
     && adduser -D -u 1000 pbwiki
-USER pbwiki
 WORKDIR /home/pbwiki
 
-COPY --from=backend /out/pb-wiki /usr/local/bin/pb-wiki
+# PocketBase keeps pb_data beside the binary, so the binary has to be here for
+# the data to land in the volume. The folder is made first because a new volume
+# takes its owner from the image.
+COPY --from=backend /out/pb-wiki ./pb-wiki
+RUN mkdir pb_data && chown pbwiki:pbwiki pb_data
+USER pbwiki
 
 EXPOSE 8090
 VOLUME ["/home/pbwiki/pb_data"]
 
 # tini reaps zombies and forwards signals so Ctrl-C cleanly stops PocketBase.
-ENTRYPOINT ["/sbin/tini", "--", "/usr/local/bin/pb-wiki"]
+ENTRYPOINT ["/sbin/tini", "--", "/home/pbwiki/pb-wiki"]
 CMD ["serve", "--http", "0.0.0.0:8090"]

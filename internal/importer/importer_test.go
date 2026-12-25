@@ -41,11 +41,11 @@ func TestParseFrontmatter(t *testing.T) {
 			wantBody: "# just a heading\n\nbody\n",
 		},
 		{
-			name:     "crlf line endings",
-			in:       "---\r\npath: a\r\ntitle: T\r\n---\r\nbody\r\n",
-			wantPath: strp("a"),
+			name:      "crlf line endings",
+			in:        "---\r\npath: a\r\ntitle: T\r\n---\r\nbody\r\n",
+			wantPath:  strp("a"),
 			wantTitle: "T",
-			wantBody: "body\r\n",
+			wantBody:  "body\r\n",
 		},
 		{
 			name:     "bom prefix",

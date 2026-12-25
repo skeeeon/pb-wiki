@@ -1,0 +1,111 @@
+# Cuts a release when a v* tag is pushed: binaries through goreleaser, then the
+# container image to ghcr.io. The steps before the tag are in CLAUDE.md. Don't
+# also run `goreleaser release` locally: both would publish the same release.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write   # create the GitHub release
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # goreleaser needs history and tags
+
+      # The script refuses an empty section, so a tag pushed before
+      # `## [Unreleased]` was promoted fails here, before anything is built.
+      # `bash` rather than ./ so a lost mode bit cannot stop a release.
+      - name: Build release notes from CHANGELOG.md
+        run: bash scripts/release-notes.sh "$GITHUB_REF_NAME" > "$RUNNER_TEMP/release-notes.md"
+
+      # goreleaser's `before` hooks build the frontend.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # Latest stable, not go.mod's minimum: the binaries ship with this
+      # toolchain's standard library, so they should carry its security fixes.
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+          check-latest: true
+
+      - name: Test
+        run: go test -count=1 ./...
+
+      - uses: goreleaser/goreleaser-action@v7
+        with:
+          # The v2 line, not 'latest', so a goreleaser major cannot arrive
+          # mid-release without a commit asking for it.
+          version: '~> v2'
+          args: release --clean --release-notes=${{ runner.temp }}/release-notes.md
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # goreleaser exits 0 whether or not it used the notes file, so check the
+      # published body.
+      - name: Verify the release body came from CHANGELOG.md
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          body=$(gh release view "$GITHUB_REF_NAME" --json body --jq .body)
+          if ! grep -qF "## pb-wiki $GITHUB_REF_NAME" <<<"$body"; then
+            echo "::error::release body is not the one scripts/release-notes.sh built"
+            head -20 <<<"$body"
+            exit 1
+          fi
+
+  # Runs after the release, so a failed release ships no image.
+  image:
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write   # push to ghcr.io
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # v0.1.0 -> 0.1.0, 0.1 and latest. A prerelease tag moves neither 0.1 nor
+      # latest. The labels link the package to this repository.
+      - id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          build-args: |
+            VERSION=${{ github.ref_name }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}

@@ -1,0 +1,110 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # No Node here: the tests don't use the embedded frontend, and the tracked
+  # frontend/dist/.gitkeep is enough for the embed to compile.
+  go:
+    name: Go
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+
+      # What releases are built with (see release.yml).
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+          check-latest: true
+
+      - name: Formatting
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then
+            echo "::error::gofmt would rewrite these files:"; echo "$unformatted"
+            exit 1
+          fi
+
+      - name: Module hygiene
+        run: go mod tidy -diff
+
+      - name: Vet every release OS
+        run: |
+          for goos in linux windows darwin freebsd; do
+            echo "==> $goos"
+            GOOS=$goos go vet ./...
+          done
+
+      # -count=1 defeats the test cache: a cached PASS may be from another
+      # commit.
+      - name: Test
+        run: go test -count=1 ./...
+
+      - name: govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          # Pinned, so a Node release cannot change the build without a commit.
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # `npm run build` runs vue-tsc first, so this type-checks too.
+      - name: Build
+        run: npm ci && npm run build
+        working-directory: frontend
+
+  # Builds and starts what release.yml publishes, so a broken Dockerfile fails
+  # here rather than mid-release.
+  image:
+    name: Container image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          tags: pb-wiki:ci
+          build-args: |
+            VERSION=ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # The README's quick start, on an empty volume. Signing in after the
+      # upsert proves that `docker exec` and the server share one database, and
+      # the last line that it is in the volume.
+      - name: The image serves the wiki and keeps its data in the volume
+        run: |
+          docker run -d --name wiki -p 8090:8090 -v wiki-data:/home/pbwiki/pb_data pb-wiki:ci
+          trap 'docker logs wiki' EXIT
+          curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:8090/api/health
+          curl -fsS http://127.0.0.1:8090/ | grep '/assets/index-'
+          docker exec wiki ./pb-wiki --version | grep -w ci
+          docker exec wiki ./pb-wiki superuser upsert ci@example.com only-for-this-run
+          curl -fsS -o /dev/null http://127.0.0.1:8090/api/collections/_superusers/auth-with-password \
+            -d identity=ci@example.com -d password=only-for-this-run
+          docker run --rm -v wiki-data:/data alpine:3 test -s /data/data.db

@@ -8,6 +8,9 @@ pb_data/
 /pb-wiki
 /pb-wiki.exe
 
+# goreleaser output
+/dist/
+
 # Frontend — node + vite + ts build artifacts
 frontend/node_modules/
 frontend/dist/*

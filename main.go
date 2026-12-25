@@ -51,8 +51,12 @@ var auditOptions = func() pbaudit.Options {
 	return o
 }()
 
+// version is set at build time via -ldflags "-X main.version=...".
+var version = "dev"
+
 func main() {
 	app := pocketbase.New()
+	app.RootCmd.Version = version // PocketBase sets its own, "(untracked)"
 
 	isGoRun := strings.HasPrefix(os.Args[0], os.TempDir())
 

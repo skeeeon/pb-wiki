@@ -6,8 +6,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ### Backend (Go 1.27+)
 ```bash
-go run . serve            # run PocketBase on :8090; Automigrate is ON in `go run` mode
-go run . migrate up       # explicit migration (prod binaries don't auto-migrate)
+go run . serve            # run PocketBase on :8090; applies pending migrations first
+go run . migrate up       # apply pending migrations without serving
 go run . superuser upsert <email> <password>   # seed a PB superuser
 go run . import <markdown-dir>                 # import markdown files with YAML frontmatter (see internal/importer)
 go test ./...             # all unit tests
@@ -29,7 +29,17 @@ cd frontend && npm install && npm run build && cd ..
 go build -o pb-wiki .
 ```
 
-The Dockerfile already does this in two stages — prefer `docker build -t pb-wiki .` for reproducible builds.
+The Dockerfile already does this in stages — prefer `docker build -t pb-wiki .` for reproducible builds. `pb_data` defaults to the folder of the binary, which is why the image keeps the binary in `/home/pbwiki` next to the volume.
+
+## Release
+
+Tag-driven, the same way as the kiosk and rule-router: pushing `vX.Y.Z` runs `.github/workflows/release.yml`, which tests, builds the binaries with goreleaser (its `before` hooks build the frontend) and pushes `ghcr.io/skeeeon/pb-wiki` as `X.Y.Z`, `X.Y` and `latest`.
+
+1. In `CHANGELOG.md`, promote `## [Unreleased]` to `## [X.Y.Z] - date`, leave a fresh empty `[Unreleased]`, and update the links at the bottom. `scripts/release-notes.sh vX.Y.Z` prints the release body, and refuses an empty section. Entries are for someone who runs the wiki, not commit subjects.
+2. Commit as `Release vX.Y.Z`, push, and wait for CI to pass on `main`. It also builds and starts the container image.
+3. `git tag -a vX.Y.Z -m vX.Y.Z && git push origin vX.Y.Z`.
+
+`goreleaser release --snapshot --clean` checks the config locally; its output goes to the gitignored `dist/`. The tag reaches `pb-wiki --version` through `-X main.version`.
 
 ## Architecture
 
@@ -71,7 +81,7 @@ Vue 3 + Vite + TS + Tailwind v4 + Reka UI + Pinia.
 
 ### Migrations
 
-Each file in `migrations/` self-registers via `init()` against PB's migration registry. `main.go` enables `Automigrate` only when running via `go run` (detected by inspecting `os.Args[0]`); production binaries must run `pb-wiki migrate up` explicitly. New migrations should follow the existing `1700000NNN_*.go` numbering.
+Each file in `migrations/` self-registers via `init()` against PB's migration registry. `serve` applies pending migrations at startup in every build. `Automigrate` is something else: it writes a migration file when a collection is edited in the PB admin UI, and `main.go` enables it only for `go run` (detected by inspecting `os.Args[0]`). New migrations should follow the existing `1700000NNN_*.go` numbering.
 
 ### Where the SPA is served from
 

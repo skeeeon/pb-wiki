@@ -1,0 +1,69 @@
+# Release configuration, ported from the kiosk's and the helpdesk's. The
+# release workflow runs it on a v* tag. To check it locally:
+#   goreleaser release --snapshot --clean     (output goes to dist/)
+version: 2
+
+project_name: pb-wiki
+
+before:
+  hooks:
+    # The Go binary embeds frontend/dist, which is gitignored. Without these it
+    # would compile without an error and serve no app.
+    # Plain strings: goreleaser rejects the {cmd, dir} form for before.hooks.
+    - sh -c 'cd frontend && npm ci'
+    - sh -c 'cd frontend && npm run build'
+
+builds:
+  - id: pb-wiki
+    main: .
+    binary: pb-wiki
+    env:
+      # PocketBase's SQLite driver is pure Go, so every target cross-compiles
+      # from one runner.
+      - CGO_ENABLED=0
+    flags: [-trimpath]
+    ldflags:
+      # goreleaser strips the leading v; the container is stamped with it.
+      - -s -w -X main.version=v{{.Version}}
+    goos: [linux, darwin, windows, freebsd]
+    goarch: [amd64, arm64]
+    ignore:
+      - goos: windows
+        goarch: arm64
+      - goos: freebsd
+        goarch: arm64
+
+archives:
+  - id: pb-wiki
+    ids: [pb-wiki]
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    files:
+      - LICENSE
+      - README.md
+      - CHANGELOG.md
+    name_template: >-
+      pb-wiki_
+      {{- .Version }}_
+      {{- .Os }}_
+      {{- .Arch }}
+
+checksum:
+  name_template: 'checksums.txt'
+  algorithm: sha256
+
+# scripts/release-notes.sh builds the release body from CHANGELOG.md and the
+# workflow passes it with --release-notes. DO NOT set `disable: true` here:
+# goreleaser reads that file inside the changelog step, so disabling the step
+# publishes an empty body.
+changelog:
+  sort: asc
+
+release:
+  github:
+    owner: skeeeon
+    name: pb-wiki
+  # v0.2.0-rc1 publishes as a GitHub prerelease, not as "Latest".
+  prerelease: auto

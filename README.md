@@ -9,25 +9,38 @@ A flat-feeling markdown wiki built on [PocketBase](https://pocketbase.io) + Vue 
 - **SSO via PocketBase OAuth providers** — combined with PocketBase's native `OnlyDomains` validator on the users `email` field, this replaces the need for oauth2-proxy in front of the app.
 - **Split-pane markdown editing** via [md-editor-v3](https://github.com/imzbf/md-editor-v3).
 
-## Quick start (Docker)
+## Quick start
+
+### Binary
+
+Download the archive for your system from [Releases](https://github.com/skeeeon/pb-wiki/releases) (Linux, macOS, Windows, FreeBSD), unpack it, and run:
 
 ```bash
-docker build -t pb-wiki .
-docker run --rm -p 8090:8090 -v $(pwd)/pb_data:/home/pbwiki/pb_data pb-wiki
+./pb-wiki superuser upsert admin@example.com 'a-long-password'
+./pb-wiki serve          # add --http 0.0.0.0:8090 to listen on every interface
 ```
 
-Visit:
-- `http://localhost:8090/_/` — PocketBase admin UI (create a superuser on first run)
-- `http://localhost:8090/` — the wiki frontend
+Data goes in `pb_data/` beside the binary; `--dir` puts it elsewhere.
 
-To seed an initial admin user:
+### Container
 
 ```bash
-# Inside the running container — or with `go run . superuser upsert ...` locally
-docker exec -it <container> /usr/local/bin/pb-wiki superuser upsert admin@example.com 'a-long-password'
+docker run -d --name pb-wiki -p 8090:8090 \
+  -v pb-wiki-data:/home/pbwiki/pb_data ghcr.io/skeeeon/pb-wiki:latest
+docker exec pb-wiki ./pb-wiki superuser upsert admin@example.com 'a-long-password'
 ```
 
-Then, in the PocketBase admin UI, add a row to the `users` collection (`email`, `password`, `role=admin`) so you have an in-app admin to manage the wiki via the Vue UI.
+The server runs as uid 1000, so a host folder mounted in place of the volume must be writable by that user.
+
+### First sign-in
+
+1. Open the PocketBase admin UI at `http://localhost:8090/_/` and sign in with the superuser you just made.
+2. Add a row to the `users` collection (`email`, `password`, `role=admin`). This is your login for the wiki itself.
+3. Open the wiki at `http://localhost:8090/`.
+
+### Upgrading
+
+Replace the binary or the image and restart. `serve` applies new migrations when it starts, so copy `pb_data/` first. Before 1.0 a minor version may break something: pin what you deploy and read [CHANGELOG.md](./CHANGELOG.md).
 
 ## Development
 
@@ -160,7 +173,7 @@ copy-pasteable cheatsheet that exercises every feature. `go run . import
 
 ## Schema and migrations
 
-Migrations live in [`migrations/`](./migrations/) and self-register via `init()`. They run automatically on first boot (`Automigrate` is enabled when running via `go run`, and explicitly through `pb-wiki migrate up` for prod binaries).
+Migrations live in [`migrations/`](./migrations/) and self-register via `init()`. `serve` applies the ones a database doesn't have yet every time it starts, in every build; `pb-wiki migrate up` does the same without starting the server.
 
 | Collection | Purpose |
 |---|---|
@@ -218,4 +231,4 @@ go test ./...
 
 ## License
 
-TBD
+[MIT](./LICENSE)
