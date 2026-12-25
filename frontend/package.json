@@ -10,7 +10,7 @@
     "type-check": "vue-tsc --noEmit"
   },
   "dependencies": {
-    "markdown-it": "^14.0.0",
+    "markdown-it": "^15.2.0",
     "markdown-it-anchor": "^9.2.0",
     "markdown-it-container": "^4.0.0",
     "markdown-it-implicit-figures": "^0.12.0",
