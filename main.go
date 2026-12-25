@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/pocketbase/pocketbase"
-	"github.com/pocketbase/pocketbase/plugins/migratecmd"
+	"ganigeorgiev.com/pocketbase/pocketbase"
+	"ganigeorgiev.com/pocketbase/pocketbase/plugins/migratecmd"
 	pbaudit "github.com/skeeeon/pb-audit"
 
 	"github.com/skeeeon/pb-wiki/internal/api"

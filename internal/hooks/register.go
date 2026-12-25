@@ -5,7 +5,7 @@
 // main.go calls Register exactly once during boot.
 package hooks
 
-import "github.com/pocketbase/pocketbase/core"
+import "ganigeorgiev.com/pocketbase/pocketbase/core"
 
 // Register installs every pb-wiki hook on app. Safe to call once at startup.
 func Register(app core.App) {

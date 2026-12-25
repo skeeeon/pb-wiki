@@ -126,7 +126,7 @@ async function changePassword() {
     oldPassword.value = ''
     newPassword.value = ''
     newPasswordConfirm.value = ''
-    await pb.collection('users').authWithPassword<UserRecord>(email, fresh)
+    await auth.loginWithPassword(email, fresh)
     pwSuccessMsg.value = 'Password updated.'
   } catch (err) {
     pwErrorMsg.value = err instanceof Error ? err.message : String(err)

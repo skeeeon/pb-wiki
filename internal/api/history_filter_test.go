@@ -3,8 +3,8 @@ package api
 import (
 	"testing"
 
-	"github.com/pocketbase/dbx"
-	"github.com/pocketbase/pocketbase/tests"
+	"ganigeorgiev.com/pocketbase/dbx"
+	"ganigeorgiev.com/pocketbase/pocketbase/tests"
 )
 
 // notTimestampOnly is the SQL condition that hides saves which changed

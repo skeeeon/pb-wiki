@@ -1,6 +1,6 @@
 package api
 
-import "github.com/pocketbase/pocketbase/core"
+import "ganigeorgiev.com/pocketbase/pocketbase/core"
 
 // canView reports whether the request may read doc. It evaluates the
 // documents collection's ViewRule, the same check the record API and

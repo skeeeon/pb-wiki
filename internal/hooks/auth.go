@@ -1,7 +1,7 @@
 package hooks
 
 import (
-	"github.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
 // registerAuthHooks installs the user-creation defaults pb-wiki needs on top

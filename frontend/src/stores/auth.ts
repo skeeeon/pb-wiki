@@ -23,8 +23,13 @@ export const useAuthStore = defineStore('auth', () => {
   const isEditor = computed(() => role.value === 'admin' || role.value === 'editor')
   const groups = computed<string[]>(() => record.value?.groups ?? [])
 
+  // The empty header keeps the SDK from sending the current token. After a
+  // password change that token is no longer valid, and the server would answer
+  // 401 to the sign-in itself.
   async function loginWithPassword(email: string, password: string) {
-    return await pb.collection('users').authWithPassword<UserRecord>(email, password)
+    return await pb
+      .collection('users')
+      .authWithPassword<UserRecord>(email, password, { headers: { Authorization: '' } })
   }
 
   async function loginWithOAuth(provider: string) {
@@ -48,10 +53,9 @@ export const useAuthStore = defineStore('auth', () => {
   // The session in localStorage is only the client's copy. The server can
   // stop honouring it while the client still holds it: the token expires, the
   // password changes, the user is deleted, or a fresh database is deployed.
-  // PocketBase then treats each request as a guest instead of answering 401,
-  // so the UI still shows editor controls while every write fails the
-  // collection rule and comes back as 404. The cached role and groups can
-  // also be out of date after an admin changes them.
+  // The first request after that gets a 401 and drops the session (lib/pb.ts),
+  // but until then the UI shows controls that no longer work. The cached role
+  // and groups can also be out of date after an admin changes them.
   //
   // verifySession asks the server. A rejected token clears the session, so
   // the UI shows the user as signed out. A good token refreshes the token and
