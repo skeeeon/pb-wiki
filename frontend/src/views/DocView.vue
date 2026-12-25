@@ -127,8 +127,7 @@ watch(
     <Breadcrumbs :path="path" />
 
     <!-- Only the first load shows this. Moving between pages keeps the old
-         page up until the new one arrives, so the page does not flash, and
-         back/forward can restore a scroll position deeper than "Loading…". -->
+         page up until the new one arrives, so the page does not flash. -->
     <div v-if="loading && !doc" class="text-slate-500 text-sm">Loading…</div>
 
     <section v-else-if="notFound" class="space-y-3">

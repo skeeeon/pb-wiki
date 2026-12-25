@@ -1,5 +1,6 @@
 import { ref, watchEffect, type Ref } from 'vue'
 
+import { setPageContent } from '@/lib/pageContent'
 import { pb } from '@/lib/pb'
 import type { DocumentRecord } from '@/lib/types'
 
@@ -21,17 +22,24 @@ export function useDoc(path: () => string): {
   const notFound = ref(false)
   const error = ref<unknown>(null)
 
+  // Only the newest fetch may change the state. Going back twice in a row on a
+  // slow connection starts two, and the first may finish last.
+  let latest = 0
+
   async function fetchAt(p: string) {
+    const n = ++latest
     loading.value = true
     notFound.value = false
     error.value = null
     try {
-      doc.value = await pb
+      const found = await pb
         .collection('documents')
         .getFirstListItem<DocumentRecord>(pb.filter('path = {:path}', { path: p }), {
           expand: 'updated_by,groups',
         })
+      if (n === latest) doc.value = found
     } catch (err: unknown) {
+      if (n !== latest) return
       if (isClientError(err) && err.status === 404) {
         notFound.value = true
         doc.value = null
@@ -40,12 +48,12 @@ export function useDoc(path: () => string): {
         doc.value = null
       }
     } finally {
-      loading.value = false
+      if (n === latest) loading.value = false
     }
   }
 
   watchEffect(() => {
-    void fetchAt(path())
+    setPageContent(fetchAt(path()))
   })
 
   return {
