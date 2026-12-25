@@ -15,6 +15,11 @@ export const pb = new PocketBase(url)
 // So when that happens, drop the session and read the page again as a guest.
 // A write is not repeated: a guest may not write, and the 401 says why it
 // failed better than the 404 that a guest would get.
+//
+// The SDK can also do the dropping, but it drops whatever session is current,
+// even one from a sign-in that finished while the rejected request was under
+// way. So that is off.
+pb.autoClearAuthStore(false)
 const send = pb.send.bind(pb)
 pb.send = async <T>(path: string, options: SendOptions): Promise<T> => {
   const token = pb.authStore.token
