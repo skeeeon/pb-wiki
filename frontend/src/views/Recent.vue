@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
+import { setPageContent } from '@/lib/pageContent'
 import { pb } from '@/lib/pb'
 import { relativeTime } from '@/lib/time'
 import type { DocumentRecord } from '@/lib/types'
@@ -17,7 +18,7 @@ const docs = ref<DocumentRecord[]>([])
 const loading = ref(true)
 const error = ref<unknown>(null)
 
-onMounted(async () => {
+async function load() {
   try {
     const res = await pb.collection('documents').getList<DocumentRecord>(1, 50, {
       sort: '-updated',
@@ -30,7 +31,8 @@ onMounted(async () => {
   } finally {
     loading.value = false
   }
-})
+}
+onMounted(() => setPageContent(load()))
 
 function editorOf(d: DocumentRecord): string | null {
   const u = d.expand?.updated_by

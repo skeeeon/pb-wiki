@@ -10,6 +10,14 @@ that period, and this file starts where the versioned releases do.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Back returns you to where you were reading.** After a visit to Recent
+  changes, the editor or a shorter page, it left you at the top of the page.
+  Going back to Recent changes keeps your place in the list, too.
+- Going back twice quickly on a slow connection could show the text of one page
+  under the address of another.
+
 ## [0.1.0] - 2026-12-25
 
 First tagged release, and the first one you do not have to compile yourself.

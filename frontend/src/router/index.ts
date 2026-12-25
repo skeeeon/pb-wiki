@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 
 import { useAuthStore } from '@/stores/auth'
 import { useConfigStore } from '@/stores/config'
+import { pageContentShown } from '@/lib/pageContent'
 import type { Role } from '@/lib/types'
 
 declare module 'vue-router' {
@@ -16,10 +17,14 @@ declare module 'vue-router' {
 const router = createRouter({
   history: createWebHistory(),
   // A new page starts at the top. Back/forward returns to where the reader
-  // was. A #hash is left alone: DocView scrolls to the heading once the doc
+  // was, once the content is there, unless the reader has gone to another page
+  // by then. A #hash is left alone: DocView scrolls to the heading once the doc
   // has rendered, which is after this runs.
-  scrollBehavior(to, from, savedPosition) {
-    if (savedPosition) return savedPosition
+  async scrollBehavior(to, from, savedPosition) {
+    if (savedPosition) {
+      await pageContentShown()
+      return router.currentRoute.value === to && savedPosition
+    }
     if (to.hash) return false
     if (to.path !== from.path) return { top: 0 }
     return false
