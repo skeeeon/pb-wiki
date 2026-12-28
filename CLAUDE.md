@@ -76,7 +76,7 @@ Vue 3 + Vite + TS + Tailwind v4 + Reka UI + Pinia.
 - `lib/pb.ts` — singleton PocketBase SDK client. Uses same-origin in both dev (via Vite proxy) and prod (the SPA is served by the same Go binary), so no backend host gets baked into the bundle.
 - `stores/auth.ts` — wraps `pb.authStore` and re-broadcasts via Pinia; the SDK persists to localStorage so refresh keeps the session.
 - `composables/useDoc.ts` — fetches the doc at a reactive path; exposes `loading / notFound / error / doc` refs.
-- `composables/useSearch.ts` — **hybrid search**: synchronous in-memory filter for title/path matches, plus a debounced (200ms) server-side `body ~ {q}` filter for content matches. Results are merged with title/path winning on dedupe.
+- `composables/useSearch.ts` — **hybrid search**: synchronous in-memory filter for title/path matches, plus a debounced (300ms) call to `GET /api/wiki/search` (SQLite FTS5) for content matches, from 3 characters. Results are merged with title/path winning on dedupe.
 - `router/index.ts` — `:path(.*)*` catches arbitrarily deep slugs; the props mapper joins the segments into a single string before handing it to `DocView` / `DocEdit`. `requiresRole` meta is enforced in `beforeEach`.
 
 ### Migrations
