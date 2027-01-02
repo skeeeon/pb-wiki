@@ -5,7 +5,7 @@ go 1.27
 require (
 	ganigeorgiev.com/pocketbase/dbx v1.14.0
 	ganigeorgiev.com/pocketbase/pocketbase v0.44.0
-	github.com/skeeeon/pb-audit v0.3.1
+	github.com/skeeeon/pb-audit v0.4.1
 	github.com/spf13/cobra v1.10.2
 	gopkg.in/yaml.v3 v3.0.1
 )

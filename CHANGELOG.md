@@ -10,6 +10,18 @@ that period, and this file starts where the versioned releases do.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The first sign-in of a new user with OAuth no longer stops the wiki.** It
+  never finished, and after it nobody could save anything until a restart.
+  Password sign-in, and users who had signed in with OAuth before, were not
+  affected.
+- The audit log records the address a request came from. It was always
+  `unknown`. Behind a reverse proxy, set the header your proxy sends in the
+  PocketBase admin UI, under Settings → Application → User IP proxy headers.
+  Until you do, records have the address of the proxy. Set it only if nobody
+  can reach the wiki except through the proxy, because anyone can send a header.
+
 ### Changed
 
 - **Diagrams are drawn by Mermaid 13.** They look much as before,
