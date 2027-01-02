@@ -10,6 +10,13 @@ that period, and this file starts where the versioned releases do.
 
 ## [Unreleased]
 
+## [0.2.0] - 2027-01-01
+
+Fixes sign-in with OAuth for new users, and updates libraries, among them
+Mermaid 13 and PocketBase 0.44. If your wiki has an OAuth provider, upgrade
+soon. To upgrade, replace the binary or the image and restart; there are no new
+migrations. If your pages have diagrams, look them over afterwards.
+
 ### Fixed
 
 - **The first sign-in of a new user with OAuth no longer stops the wiki.** It
@@ -99,6 +106,7 @@ Summarising the state at first tag rather than the path to it:
   nowhere, and updates pages in place when run again. `scripts/mkdocs-convert`
   in the repository prepares an MkDocs site for it.
 
-[Unreleased]: https://github.com/skeeeon/pb-wiki/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/skeeeon/pb-wiki/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/skeeeon/pb-wiki/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/skeeeon/pb-wiki/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/skeeeon/pb-wiki/releases/tag/v0.1.0
