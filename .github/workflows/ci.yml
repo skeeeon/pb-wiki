@@ -73,6 +73,11 @@ jobs:
         run: npm ci && npm run build
         working-directory: frontend
 
+      # A plugin update can type-check and build, and still break rendering.
+      - name: Test
+        run: npm test
+        working-directory: frontend
+
   # Builds and starts what release.yml publishes, so a broken Dockerfile fails
   # here rather than mid-release.
   image:

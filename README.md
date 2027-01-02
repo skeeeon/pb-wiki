@@ -224,10 +224,12 @@ pb-wiki/
 
 ```bash
 go test ./...
+cd frontend && npm install && npm test
 ```
 
 - `internal/hooks` — runs the real API against a fresh database: page access through list, view, realtime and search; group overlap; inheritance; write access; sign-up and self-edit escalation; image downloads; and a round trip of the migration from the old path rules.
 - `internal/importer` — covers YAML frontmatter parsing (BOM, CRLF, unterminated blocks, invalid YAML) and the H1 title fallback.
+- `frontend/src/lib/markdown.test.ts` — renders each markdown feature with the wiki's renderer: figures, heading ids, links, callouts, task lists, embeds, frontmatter and diagram placeholders, and checks that raw HTML and unsafe links stay inert.
 
 ## License
 

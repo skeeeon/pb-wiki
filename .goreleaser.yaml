@@ -11,6 +11,7 @@ before:
     # would compile without an error and serve no app.
     # Plain strings: goreleaser rejects the {cmd, dir} form for before.hooks.
     - sh -c 'cd frontend && npm ci'
+    - sh -c 'cd frontend && npm test'
     - sh -c 'cd frontend && npm run build'
 
 builds:
