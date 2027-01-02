@@ -112,17 +112,19 @@ async function changePassword() {
   changingPassword.value = true
   pwErrorMsg.value = ''
   pwSuccessMsg.value = ''
+  // Read before the update: the SDK signs the user out as soon as the server
+  // reports that the password change invalidated the token.
+  const email = auth.record.email
+  const fresh = newPassword.value
   try {
     await pb.collection('users').update(auth.record.id, {
       oldPassword: oldPassword.value,
-      password: newPassword.value,
+      password: fresh,
       passwordConfirm: newPasswordConfirm.value,
     })
     // PocketBase rotates the user's tokenKey on password change, which
     // invalidates the current auth token. Re-authenticate with the new
     // password so the user stays signed in without bouncing to /login.
-    const email = auth.record.email
-    const fresh = newPassword.value
     oldPassword.value = ''
     newPassword.value = ''
     newPasswordConfirm.value = ''

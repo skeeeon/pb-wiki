@@ -17,6 +17,8 @@ that period, and this file starts where the versioned releases do.
   the bars in Gantt charts are paler.
 - Diagram labels now show `$$math$$`, `fa:` icons and HTML such as `<span>` or
   `<small>` as plain text. `<b>`, `<i>`, `<br>` and links still work.
+- You stay signed in while a wiki page is open: the session renews itself
+  shortly before it expires.
 
 ## [0.1.1] - 2026-12-25
 
