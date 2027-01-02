@@ -60,6 +60,13 @@ const md = new MarkdownIt({ html: false, linkify: true, breaks: false })
 // not move. MarkdownView styles it like plain heading text.
 md.use(anchor, { slugify, permalink: anchor.permalink.headerLink() })
 
+// markdown-it-implicit-figures parses a figure caption without passing an env,
+// and markdown-it-anchor (10 and later) stores its used slugs there. Without
+// this rule, a page with a captioned image does not render.
+md.core.ruler.before('normalize', 'ensure_env', (state) => {
+  state.env ??= {}
+})
+
 md.use(taskLists, { enabled: true, label: true })
 
 // External links open in a new tab with safe rel attributes. "External" =
