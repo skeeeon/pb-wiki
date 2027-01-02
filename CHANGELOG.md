@@ -10,6 +10,14 @@ that period, and this file starts where the versioned releases do.
 
 ## [Unreleased]
 
+### Changed
+
+- **Diagrams are drawn by Mermaid 13.** They look much as before,
+  but the label font, spacing and the position of some boxes can differ, and
+  the bars in Gantt charts are paler.
+- Diagram labels now show `$$math$$`, `fa:` icons and HTML such as `<span>` or
+  `<small>` as plain text. `<b>`, `<i>`, `<br>` and links still work.
+
 ## [0.1.1] - 2026-12-25
 
 Two fixes and updated libraries. To upgrade, replace the binary or the image
