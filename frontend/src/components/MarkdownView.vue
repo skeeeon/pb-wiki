@@ -81,11 +81,12 @@ async function renderMermaid() {
     const { default: mermaid } = await import('mermaid')
     mermaid.initialize({
       startOnLoad: false,
-      theme: theme.value === 'dark' ? 'dark' : 'default',
-      // Mermaid 12 changed these defaults, which would redraw every diagram.
+      // Mermaid 12 and 13 changed the default look. These settings keep
+      // diagrams close to how they were drawn before: 13 calls the old themes
+      // `classic`, and its `default` and `dark` are new designs.
+      theme: theme.value === 'dark' ? 'classic-dark' : 'classic',
       layout: 'dagre',
-      look: 'classic',
-      flowchart: { wrappingWidth: 200, minNodeWidth: 0 },
+      flowchart: { wrappingWidth: 200, minNodeWidth: 0, curve: 'basis' },
       securityLevel: 'strict',
     })
     await mermaid.run({ nodes: all })
