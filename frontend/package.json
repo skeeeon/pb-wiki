@@ -19,7 +19,7 @@
     "markdown-it-sup": "^2.0.0",
     "markdown-it-task-lists": "^2.1.1",
     "md-editor-v3": "^7.2.0",
-    "mermaid": "^12.4.1",
+    "mermaid": "^13.0.0",
     "pinia": "^4.1.1",
     "pocketbase": "^0.29.0",
     "reka-ui": "^2.13.1",
