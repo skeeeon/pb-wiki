@@ -20,6 +20,8 @@ npm install
 npm run dev          # Vite on :5173, proxies /api and /_ to :8090 — needs `go run . serve` running too
 npm run build        # vue-tsc -b && vite build → frontend/dist (embedded into Go binary)
 npm run type-check   # vue-tsc --noEmit
+npm test             # Vitest; renders markdown with lib/markdown.ts
+npx vitest run -t callout   # tests whose name contains "callout"
 ```
 
 ### Single-binary release build
@@ -33,7 +35,7 @@ The Dockerfile already does this in stages — prefer `docker build -t pb-wiki .
 
 ## Release
 
-Tag-driven, the same way as the kiosk and rule-router: pushing `vX.Y.Z` runs `.github/workflows/release.yml`, which tests, builds the binaries with goreleaser (its `before` hooks build the frontend) and pushes `ghcr.io/skeeeon/pb-wiki` as `X.Y.Z`, `X.Y` and `latest`.
+Tag-driven, the same way as the kiosk and rule-router: pushing `vX.Y.Z` runs `.github/workflows/release.yml`, which tests, builds the binaries with goreleaser (its `before` hooks test and build the frontend) and pushes `ghcr.io/skeeeon/pb-wiki` as `X.Y.Z`, `X.Y` and `latest`.
 
 1. In `CHANGELOG.md`, promote `## [Unreleased]` to `## [X.Y.Z] - date`, leave a fresh empty `[Unreleased]`, and update the links at the bottom. `scripts/release-notes.sh vX.Y.Z` prints the release body, and refuses an empty section. Entries are for someone who runs the wiki, not commit subjects.
 2. Commit as `Release vX.Y.Z`, push, and wait for CI to pass on `main`. It also builds and starts the container image.

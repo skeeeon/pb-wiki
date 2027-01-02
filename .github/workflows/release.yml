@@ -31,7 +31,7 @@ jobs:
       - name: Build release notes from CHANGELOG.md
         run: bash scripts/release-notes.sh "$GITHUB_REF_NAME" > "$RUNNER_TEMP/release-notes.md"
 
-      # goreleaser's `before` hooks build the frontend.
+      # goreleaser's `before` hooks test and build the frontend.
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
