@@ -21,6 +21,13 @@ updates:
       # Dockerfile). Raise them together.
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+      # md-editor-v3 still needs markdown-it 14. On 15, the editor preview and
+      # the saved page would use different parsers. 14.x gets the security fixes.
+      - dependency-name: "markdown-it"
+        update-types: ["version-update:semver-major"]
+      # vue-tsc 3 cannot load TypeScript 7. Remove this with vue-tsc 4.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
